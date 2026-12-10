@@ -216,6 +216,15 @@
           ['失败', s.failed != null ? s.failed : 0],
           ['耗时', (d.duration_s != null ? d.duration_s : '?') + 's']
         ];
+        var reasons = s.failure_reasons || {};
+        var reasonLabels = {
+          timeout: '超时', connection: '连接失败', tls_handshake: 'TLS/握手失败',
+          sstp_protocol: 'SSTP 协商失败', worker_http: 'Worker HTTP 错误',
+          worker_request: 'Worker 请求异常', other: '其他'
+        };
+        Object.keys(reasons).sort().forEach(function (key) {
+          items.push(['失败·' + (reasonLabels[key] || key), reasons[key]]);
+        });
         document.getElementById('stats').innerHTML = items.map(function (it) {
           return statCard(it[0], it[1]);
         }).join('');
