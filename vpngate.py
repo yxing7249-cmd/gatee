@@ -529,12 +529,17 @@ def fetch_vpngate_server_html(session: requests.Session, timeout: float) -> list
     if configured:
         sources = [item.strip() for item in configured.split(",") if item.strip()]
     else:
-        # VPN Gate 官方列表 + 社区维护的只读镜像页面。
-        # 镜像提供不同页面视图，补充官方单页未展示的 SSTP 记录；数据仍来自 VPN Gate，
-        # 不把它误标成独立运营商节点。最终仍只保留明确标注 SSTP Hostname 的条目。
+        # 官方列表 + 两个不同运营方维护的只读镜像页面。
+        # gate.sabaat.ir 是独立镜像入口；Workers 镜像作为额外补充，若限流则跳过。
+        # 只提取页面明确标注的 SSTP Hostname；不把 OpenVPN TCP 端口推断为 SSTP。
         mirror = "https://sstp.mehdi-hoore.workers.dev"
+        independent_mirror = "https://gate.sabaat.ir"
         sources = [
             "https://www.vpngate.net/en/?no_redirect=true",
+            f"{independent_mirror}/en/",
+            f"{independent_mirror}/join.aspx",
+            f"{independent_mirror}/howto_sstp.aspx",
+            f"{independent_mirror}/download.aspx",
             f"{mirror}/",
             f"{mirror}/en/",
             f"{mirror}/join.aspx",
