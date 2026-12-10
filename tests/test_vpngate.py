@@ -426,3 +426,23 @@ def test_classify_failure_reason():
     assert vpngate.classify_failure_reason(
         "Target /api/lookup request failed: HTTP/1.1 429 Too Many Requests"
     ) == "worker_rate_limited"
+
+
+def test_write_vpngate_catalog_separates_openvpn_tcp_and_udp(tmp_path):
+    rows = [
+        {
+            "host": "tcp-node", "ip": "1.2.3.4", "country_long": "Japan",
+            "country_short": "JP", "config_b64": b64("client\\nproto tcp\\nremote tcp.example 443\\n"),
+        },
+        {
+            "host": "udp-node", "ip": "2.3.4.5", "country_long": "United States",
+            "country_short": "US", "config_b64": b64("client\\nproto udp\\nremote udp.example 1194\\n"),
+        },
+    ]
+    vpngate.write_vpngate_catalog(rows, str(tmp_path), "official-api")
+    payload = json.loads((tmp_path / "vpngate-all.json").read_text(encoding="utf-8"))
+    assert [node["openvpn_protocol"] for node in payload["nodes"]] == ["tcp", "udp"]
+    assert payload["nodes"][0]["remote_port"] == 443
+    assert payload["nodes"][1]["remote_port"] == 1194
+    assert (tmp_path / "vpngate-openvpn-tcp.txt").read_text(encoding="utf-8") == "tcp.example:443#JP|tcp-node\\n"
+    assert (tmp_path / "vpngate-openvpn-udp.txt").read_text(encoding="utf-8") == "udp.example:1194#US|udp-node\\n"
