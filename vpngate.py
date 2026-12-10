@@ -528,9 +528,18 @@ def fetch_vpngate_server_html(session: requests.Session, timeout: float) -> list
     if configured:
         sources = [item.strip() for item in configured.split(",") if item.strip()]
     else:
-        # 默认只请求官方列表；社区镜像近期返回 429，避免每轮重复浪费请求。
-        # 需要额外来源时，可通过 VPNGATE_HTML_SOURCES 显式配置。
-        sources = ["https://www.vpngate.net/en/?no_redirect=true"]
+        # VPN Gate 官方列表 + 社区维护的只读镜像页面。
+        # 镜像提供不同页面视图，补充官方单页未展示的 SSTP 记录；数据仍来自 VPN Gate，
+        # 不把它误标成独立运营商节点。最终仍只保留明确标注 SSTP Hostname 的条目。
+        mirror = "https://sstp.mehdi-hoore.workers.dev"
+        sources = [
+            "https://www.vpngate.net/en/?no_redirect=true",
+            f"{mirror}/",
+            f"{mirror}/en/",
+            f"{mirror}/join.aspx",
+            f"{mirror}/howto_sstp.aspx",
+            f"{mirror}/download.aspx",
+        ]
 
     nodes: list[Node] = []
     for url in dict.fromkeys(sources):
@@ -695,10 +704,10 @@ def classify_network(org: str | None, is_datacenter: bool | None) -> str:
 def classify_failure_reason(error: Any, worker_error: bool = False) -> str:
     """将失败原因归类，区分节点故障与检测链路故障。"""
     message = str(error or "").lower()
-    if "429" in message or "too many requests" in message or "rate limit" in message:
-        return "worker_rate_limited"
     if worker_error and message.startswith("http "):
         return "worker_http"
+    if "429" in message or "too many requests" in message or "rate limit" in message:
+        return "worker_rate_limited"
     if "timeout" in message or "timed out" in message:
         return "timeout"
     if any(token in message for token in ("refused", "reset", "unreachable", "network is down")):
