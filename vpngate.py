@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -868,6 +869,62 @@ def atomic_write_text(path: str, text: str) -> None:
     os.replace(temp_path, path)
 
 
+def write_vpngate_catalog(rows: list[dict[str, Any]], public_dir: str, source: str) -> tuple[str, str, int]:
+    """发布官方 API 返回的完整节点目录及原始 OpenVPN 配置包。
+
+    这些节点并不都支持 SSTP，因此不生成伪造的 sstp:// 链接。
+    """
+    os.makedirs(public_dir, exist_ok=True)
+    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    catalog: list[dict[str, Any]] = []
+    used_names: set[str] = set()
+    zip_path = os.path.join(public_dir, "vpngate-openvpn-configs.zip")
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for row in rows:
+            host = str(row.get("host") or "").strip()
+            ip = str(row.get("ip") or "").strip()
+            config_b64 = str(row.get("config_b64") or "").strip()
+            item = {
+                "host": host,
+                "ip": ip,
+                "country": row.get("country_long") or "",
+                "country_code": row.get("country_short") or "",
+                "ping": row.get("ping"),
+                "score": row.get("score"),
+                "openvpn_config_base64": config_b64,
+            }
+            catalog.append(item)
+            if not config_b64:
+                continue
+            try:
+                decoded = base64.b64decode(config_b64, validate=False)
+                decoded.decode("utf-8")
+            except Exception:  # noqa: BLE001
+                continue
+            safe_host = re.sub(r"[^A-Za-z0-9_.-]+", "_", host or ip or "server")
+            base_name = f"{safe_host}-{ip or 'no-ip'}.ovpn"
+            name = base_name
+            suffix = 2
+            while name in used_names:
+                name = f"{safe_host}-{ip or 'no-ip'}-{suffix}.ovpn"
+                suffix += 1
+            used_names.add(name)
+            archive.writestr(name, decoded)
+
+    json_path = os.path.join(public_dir, "vpngate-all.json")
+    payload = {
+        "schema_version": 1,
+        "generated_at": generated_at,
+        "source": source,
+        "count": len(catalog),
+        "openvpn_configs": len(used_names),
+        "note": "这是 VPN Gate 官方 API 本次返回的完整目录快照，不代表 VPN Gate 全球全部在线服务器；OpenVPN 配置不等于 SSTP。",
+        "nodes": catalog,
+    }
+    atomic_write_text(json_path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    return json_path, zip_path, len(used_names)
+
+
 def write_outputs(
     data: dict[str, Any], cfg: Config, edge_hosts: list[str]
 ) -> tuple[str, str, str, str]:
@@ -991,11 +1048,14 @@ def main() -> None:
 
     edge_hosts = get_combined_edge_hosts(cfg, session)
     data_path, html_path, nodes_path, nodes_text = write_outputs(data, cfg, edge_hosts)
+    catalog_path, configs_path, config_count = write_vpngate_catalog(rows, cfg.public_dir, source)
     nodes_count = len([line for line in nodes_text.splitlines() if line.strip()])
     log("RESULT", f"可用节点 {data['stats']['success']}, 国家/地区 {data['stats']['countries']}, nodes.txt {nodes_count} 行")
     log("WEBSITE", f"生成 {os.path.relpath(data_path, REPO_DIR)}")
     log("WEBSITE", f"生成 {os.path.relpath(html_path, REPO_DIR)}")
     log("WEBSITE", f"生成 {os.path.relpath(nodes_path, REPO_DIR)}")
+    log("CATALOG", f"完整 API 节点目录 {len(rows)} 个：{os.path.relpath(catalog_path, REPO_DIR)}")
+    log("CATALOG", f"OpenVPN 配置 {config_count} 个：{os.path.relpath(configs_path, REPO_DIR)}")
     log("USAGE", f"把 {cfg.nodes_url} 填入 edgetunnel 后台「自定义优选 IP」")
     write_step_summary(data, nodes_count, cfg)
     log("WEBSITE", "完成（GitHub Pages 部署由 workflow 执行）")
