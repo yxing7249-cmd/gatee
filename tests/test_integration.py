@@ -91,6 +91,8 @@ def server():
 
 
 def prepare_env(monkeypatch, base: str, public_dir, **extra):
+    # Keep integration tests hermetic: official website scraping is tested separately.
+    monkeypatch.setattr(vpngate, "fetch_vpngate_server_html", lambda session, timeout: [])
     monkeypatch.setenv("VPNGATE_API", f"{base}/api")
     monkeypatch.setenv("CHECK_WORKER", f"{base}/check?sstp=vpn:vpn@")
     monkeypatch.setenv("PUBLIC_DIR", str(public_dir))
