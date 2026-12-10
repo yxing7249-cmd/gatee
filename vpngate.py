@@ -110,6 +110,7 @@ COUNTRY_ZH = {
 
 _PROTO_TCP_RE = re.compile(r"^proto\s+(tcp|tcp4|tcp6|tcp-client)\b", re.M)
 _REMOTE_RE = re.compile(r"^remote\s+(\S+)\s+(\d+)", re.M)
+_PROTO_UDP_RE = re.compile(r"^proto\s+(udp|udp4|udp6)\b", re.M)
 
 
 # ---------------------------------------------------------------------------
@@ -1031,12 +1032,33 @@ def write_vpngate_catalog(rows: list[dict[str, Any]], public_dir: str, source: s
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     catalog: list[dict[str, Any]] = []
     used_names: set[str] = set()
+    tcp_lines: list[str] = []
+    udp_lines: list[str] = []
     zip_path = os.path.join(public_dir, "vpngate-openvpn-configs.zip")
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for row in rows:
             host = str(row.get("host") or "").strip()
             ip = str(row.get("ip") or "").strip()
             config_b64 = str(row.get("config_b64") or "").strip()
+            decoded_text = ""
+            protocol = ""
+            remote_host = ""
+            remote_port: int | None = None
+            if config_b64:
+                try:
+                    decoded_text = base64.b64decode(config_b64, validate=False).decode("utf-8")
+                    if _PROTO_TCP_RE.search(decoded_text):
+                        protocol = "tcp"
+                    elif _PROTO_UDP_RE.search(decoded_text):
+                        protocol = "udp"
+                    remote = _REMOTE_RE.search(decoded_text)
+                    if remote:
+                        remote_host = remote.group(1)
+                        candidate_port = int(remote.group(2))
+                        if 1 <= candidate_port <= 65535:
+                            remote_port = candidate_port
+                except Exception:  # noqa: BLE001
+                    decoded_text = ""
             item = {
                 "host": host,
                 "ip": ip,
@@ -1044,15 +1066,16 @@ def write_vpngate_catalog(rows: list[dict[str, Any]], public_dir: str, source: s
                 "country_code": row.get("country_short") or "",
                 "ping": row.get("ping"),
                 "score": row.get("score"),
+                "openvpn_protocol": protocol or None,
+                "remote_host": remote_host or None,
+                "remote_port": remote_port,
                 "openvpn_config_base64": config_b64,
             }
             catalog.append(item)
-            if not config_b64:
-                continue
-            try:
-                decoded = base64.b64decode(config_b64, validate=False)
-                decoded.decode("utf-8")
-            except Exception:  # noqa: BLE001
+            if protocol and remote_host and remote_port:
+                line = f"{remote_host}:{remote_port}#{row.get('country_short') or row.get('country_long') or '??'}|{host}"
+                (tcp_lines if protocol == "tcp" else udp_lines).append(line)
+            if not decoded_text:
                 continue
             safe_host = re.sub(r"[^A-Za-z0-9_.-]+", "_", host or ip or "server")
             base_name = f"{safe_host}-{ip or 'no-ip'}.ovpn"
@@ -1062,7 +1085,12 @@ def write_vpngate_catalog(rows: list[dict[str, Any]], public_dir: str, source: s
                 name = f"{safe_host}-{ip or 'no-ip'}-{suffix}.ovpn"
                 suffix += 1
             used_names.add(name)
-            archive.writestr(name, decoded)
+            archive.writestr(name, decoded_text)
+
+    atomic_write_text(os.path.join(public_dir, "vpngate-openvpn-tcp.txt"),
+                      "\n".join(sorted(set(tcp_lines))) + ("\n" if tcp_lines else ""))
+    atomic_write_text(os.path.join(public_dir, "vpngate-openvpn-udp.txt"),
+                      "\n".join(sorted(set(udp_lines))) + ("\n" if udp_lines else ""))
 
     json_path = os.path.join(public_dir, "vpngate-all.json")
     payload = {
