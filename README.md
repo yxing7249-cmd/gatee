@@ -189,3 +189,18 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=hezhanleiok/gate&type=Date)](https://star-history.com/#hezhanleiok/gate&Date)
+
+## 完整 VPN Gate API 节点目录
+
+每次工作流更新时，除原有经过检测的 SSTP 候选订阅外，还会发布本次官方 API 返回的**全部节点记录**，不再只展示能解析为 TCP OpenVPN 配置的节点：
+
+- `public/vpngate-all.json`：全部 API 节点信息及原始 OpenVPN 配置 Base64。
+- `public/vpngate-openvpn-configs.zip`：本次 API 返回节点中可解码的 OpenVPN 配置文件（`.ovpn`）。
+- `public/nodes.txt`：仍然是原有检测流程筛选出的 SSTP 候选订阅，不会把 OpenVPN 节点伪装成 SSTP。
+
+部署后可访问：
+
+- `https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/vpngate-all.json`
+- `https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/vpngate-openvpn-configs.zip`
+
+**范围说明：** VPN Gate 官网说明其网页列表只展示部分服务器，官方 API 的返回也不是全球所有在线服务器的完整全集。这里的“全部”指每次 API 响应中的全部记录；节点是否能连接仍取决于服务器实时状态、网络环境和对应协议。
