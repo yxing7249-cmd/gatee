@@ -422,6 +422,7 @@ def test_classify_failure_reason():
     assert vpngate.classify_failure_reason("TLS handshake failed") == "tls_handshake"
     assert vpngate.classify_failure_reason("SSTP protocol negotiation failed") == "sstp_protocol"
     assert vpngate.classify_failure_reason("HTTP 429", True) == "worker_http"
+    assert vpngate.classify_failure_reason("429 Too Many Requests") == "worker_rate_limited"
     assert vpngate.classify_failure_reason(
         "Target /api/lookup request failed: HTTP/1.1 429 Too Many Requests"
     ) == "worker_rate_limited"
