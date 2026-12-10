@@ -917,11 +917,24 @@ def build_outputs(
         )
 
     failure_reasons: dict[str, int] = {}
+    failed_nodes: list[dict[str, Any]] = []
     for result in results:
         if result.get("success"):
             continue
         reason = classify_failure_reason(result.get("error"), bool(result.get("worker_error")))
         failure_reasons[reason] = failure_reasons.get(reason, 0) + 1
+        # 只发布诊断所需字段；错误信息限制长度，避免 Worker 返回异常长文本。
+        failed_nodes.append({
+            "host": str(result.get("host") or "")[:253],
+            "port": int(result.get("port") or 0),
+            "country": str(result.get("country") or "")[:80],
+            "country_code": str(result.get("country_code") or "")[:8],
+            "reason": reason,
+            "error": re.sub(r"[\\r\\n\\t]+", " ", str(result.get("error") or "未提供错误信息"))[:240],
+            "worker_error": bool(result.get("worker_error")),
+            "checked_at": str(result.get("checked_at") or "")[:32],
+        })
+    failed_nodes.sort(key=lambda item: (item["reason"], item["country_code"], item["host"], item["port"]))
 
     stats = {
         "raw_nodes": raw_count,
@@ -945,6 +958,7 @@ def build_outputs(
         "duration_s": round(duration_s, 1),
         "stats": stats,
         "countries": countries,
+        "failed_nodes": failed_nodes,
     }
 
 
