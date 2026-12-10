@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import csv
 import io
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -450,6 +451,85 @@ def parse_csv(text: str) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+
+class _VPNGateTableParser(HTMLParser):
+    """提取 VPN Gate 网页服务器表格的单元格文本。"""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[list[str]] = []
+        self.row: list[str] | None = None
+        self.cell: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "tr":
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            self.cell = []
+        elif tag == "img" and self.cell is not None:
+            alt = dict(attrs).get("alt")
+            if alt:
+                self.cell.append(alt)
+
+    def handle_data(self, data: str) -> None:
+        if self.cell is not None and data.strip():
+            self.cell.append(data.strip())
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("td", "th") and self.cell is not None and self.row is not None:
+            self.row.append(" ".join(self.cell))
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            if self.cell is not None:
+                self.row.append(" ".join(self.cell))
+            self.rows.append(self.row)
+            self.row = None
+            self.cell = None
+
+
+_SSTP_HOST_RE = re.compile(r"SSTP\\s+Hostname\\s*:\\s*([a-z0-9.-]+)(?::(\\d{1,5}))?", re.I)
+_IPV4_RE = re.compile(r"\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
+
+
+def parse_vpngate_server_html(page: str) -> list[Node]:
+    """只提取官方网页明确标注的 SSTP Hostname，不从 OpenVPN TCP 端口推断。"""
+    parser = _VPNGateTableParser()
+    parser.feed(page)
+    nodes: list[Node] = []
+    for cells in parser.rows:
+        row_text = " ".join(cells)
+        match = _SSTP_HOST_RE.search(row_text)
+        if not match:
+            continue
+        host = match.group(1).lower().rstrip(".")
+        if not host.endswith(".opengw.net"):
+            continue
+        port = int(match.group(2) or 443)
+        if not 1 <= port <= 65535:
+            continue
+        ip_match = _IPV4_RE.search(row_text)
+        nodes.append(Node(
+            host=host, port=port,
+            ip=ip_match.group(0) if ip_match else "",
+            country=cells[0].strip() if cells else "",
+            country_code="",
+        ))
+    return dedupe_nodes(nodes)
+
+
+def fetch_vpngate_server_html(session: requests.Session, timeout: float) -> list[Node]:
+    """抓取 VPN Gate 官方服务器列表网页，补足官方 CSV API 未覆盖的 SSTP 记录。"""
+    try:
+        response = session.get("https://www.vpngate.net/en/", timeout=timeout)
+        response.raise_for_status()
+        nodes = parse_vpngate_server_html(response.text)
+        log("VPN GATE", f"官方服务器列表网页解析到 {len(nodes)} 个明确标注的 SSTP 节点")
+        return nodes
+    except Exception as exc:  # noqa: BLE001
+        log("VPN GATE", f"官方服务器列表网页抓取失败，继续使用 API 数据：{exc}")
+        return []
 
 
 def parse_mirror_json(data: Any) -> list[dict[str, Any]]:
@@ -1006,6 +1086,8 @@ def main() -> None:
         die("VPN GATE", "VPN Gate 返回 0 个原始节点，拒绝生成空结果")
 
     sstp_nodes = to_sstp_nodes(rows)
+    page_nodes = fetch_vpngate_server_html(session, cfg.http_timeout)
+    sstp_nodes.extend(page_nodes)
     sstp_count = len(sstp_nodes)
     if sstp_count == 0:
         die("VPN GATE", f"从 {raw_count} 个原始节点中没有解析出任何 SSTP(TCP) 节点")
@@ -1014,7 +1096,7 @@ def main() -> None:
     if cfg.max_check_nodes > 0:
         unique_nodes = unique_nodes[: cfg.max_check_nodes]
 
-    log("VPN GATE", f"原始节点 {raw_count}, SSTP {sstp_count}, 去重后 {len(unique_nodes)}")
+    log("VPN GATE", f"API 原始节点 {raw_count}, API/网页 SSTP 候选 {sstp_count}, 去重后 {len(unique_nodes)}")
     log("CLOUDFLARE WORKER", f"提交检测: {len(unique_nodes)}")
 
     check_started = time.time()
