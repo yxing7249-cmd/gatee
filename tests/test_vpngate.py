@@ -363,3 +363,48 @@ def test_parse_vpngate_server_html_uses_explicit_sstp_hostname_only():
     ]
     assert nodes[0].country == "Japan"
     assert nodes[0].ip == "219.100.37.1"
+
+
+def test_fetch_vpngate_server_html_merges_configured_sources(monkeypatch):
+    page_a = (
+        "<table><tr><td>Japan</td><td>219.100.37.1</td>"
+        "<td>SSTP Hostname : public-vpn-1.opengw.net</td></tr></table>"
+    )
+    page_b = (
+        "<table><tr><td>Korea</td><td>198.51.100.2</td>"
+        "<td>SSTP Hostname : vpn-example2.opengw.net:995</td></tr></table>"
+    )
+
+    class Response:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class Session:
+        def __init__(self):
+            self.urls = []
+
+        def get(self, url, timeout):
+            self.urls.append(url)
+            return Response({
+                "https://primary.example/en/": page_a,
+                "https://mirror.example/en/": page_b,
+            }[url])
+
+    monkeypatch.setenv(
+        "VPNGATE_HTML_SOURCES",
+        "https://primary.example/en/,https://mirror.example/en/",
+    )
+    session = Session()
+    nodes = vpngate.fetch_vpngate_server_html(session, 60.0)
+
+    assert session.urls == [
+        "https://primary.example/en/",
+        "https://mirror.example/en/",
+    ]
+    assert [(node.host, node.port) for node in nodes] == [
+        ("public-vpn-1.opengw.net", 443),
+        ("vpn-example2.opengw.net", 995),
+    ]
