@@ -344,3 +344,22 @@ def test_build_nodes_text_zero_limits_means_all_nodes():
     data = sample_data()
     text = vpngate.build_nodes_text(data, ["edge.example.com:443"], cfg)
     assert len(text.strip().splitlines()) == 3
+
+def test_parse_vpngate_server_html_uses_explicit_sstp_hostname_only():
+    page = """
+    <table>
+      <tr><td>Japan</td><td>public-vpn-1.opengw.net</td>
+      <td>219.100.37.1</td><td>MS-SSTP SSTP Hostname : public-vpn-1.opengw.net</td></tr>
+      <tr><td>France</td><td>vpn-example.opengw.net</td>
+      <td>203.0.113.2</td><td>OpenVPN TCP: 443</td></tr>
+      <tr><td>Korea</td><td>vpn-example2.opengw.net</td>
+      <td>198.51.100.2</td><td>SSTP Hostname : vpn-example2.opengw.net:995</td></tr>
+    </table>
+    """
+    nodes = vpngate.parse_vpngate_server_html(page)
+    assert [(n.host, n.port) for n in nodes] == [
+        ("public-vpn-1.opengw.net", 443),
+        ("vpn-example2.opengw.net", 995),
+    ]
+    assert nodes[0].country == "Japan"
+    assert nodes[0].ip == "219.100.37.1"
