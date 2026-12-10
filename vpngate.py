@@ -1111,6 +1111,30 @@ def write_vpngate_catalog(rows: list[dict[str, Any]], public_dir: str, source: s
     return json_path, zip_path, len(used_names)
 
 
+def build_all_sstp_candidates_text(data: dict[str, Any]) -> str:
+    """导出本轮发现并检测过的全部 SSTP 候选；包含未通过检测的节点，供用户自行筛选。"""
+    candidates: list[dict[str, Any]] = []
+    for group in data.get("countries", {}).values():
+        candidates.extend(group.get("nodes", []))
+    candidates.extend(data.get("failed_nodes", []))
+
+    lines: list[str] = []
+    seen: set[tuple[str, int]] = set()
+    for node in candidates:
+        host = str(node.get("host") or "").strip()
+        try:
+            port = int(node.get("port") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not host or not 1 <= port <= 65535 or (host, port) in seen:
+            continue
+        seen.add((host, port))
+        country = str(node.get("country_code") or node.get("country") or "VPN Gate").strip()
+        country = re.sub(r"[#\\r\\n]", "", country) or "VPN Gate"
+        lines.append(f"sstp://vpn:vpn@{host}:{port}#{country}")
+    return "\\n".join(lines) + ("\\n" if lines else "")
+
+
 def write_outputs(
     data: dict[str, Any], cfg: Config, edge_hosts: list[str]
 ) -> tuple[str, str, str, str]:
@@ -1118,8 +1142,10 @@ def write_outputs(
     data_path = os.path.join(cfg.public_dir, "data.json")
     html_path = os.path.join(cfg.public_dir, "index.html")
     nodes_path = os.path.join(cfg.public_dir, "nodes.txt")
+    all_candidates_path = os.path.join(cfg.public_dir, "vpngate-sstp-all.txt")
 
     atomic_write_text(data_path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    atomic_write_text(all_candidates_path, build_all_sstp_candidates_text(data))
 
     if os.path.exists(cfg.template_html):
         with open(cfg.template_html, "r", encoding="utf-8") as handle:
