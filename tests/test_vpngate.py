@@ -289,6 +289,11 @@ def test_build_outputs_stats_and_country_grouping():
     assert data["stats"]["worker_errors"] == 1
     assert data["stats"]["failure_reasons"] == {"worker_request": 1}
     assert data["stats"]["countries"] == 1
+    assert data["failed_nodes"] == [{
+        "host": "c.opengw.net", "port": 443, "country": "Japan", "country_code": "JP",
+        "reason": "worker_request", "error": "未提供错误信息", "worker_error": True,
+        "checked_at": "",
+    }]
     group = data["countries"]["JP"]
     assert group["count"] == 2
     assert group["residential"] == 1
