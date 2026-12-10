@@ -179,7 +179,7 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 
 - VPN Gate 官方 API 当前通常只提供约 100 个节点，其中 TCP 候选数量受在线服务器和协议配置影响；本项目会尽量输出全部检测成功的候选节点，但总量仍受 VPN Gate 源站限制。
 - VPN Gate 没有 HTTPS 接口，只能走 `http://`，部分网络环境可能访问不了。
-- 官方 API 没有独立的 SSTP 字段。程序仅把 TCP OpenVPN 配置解析出的端口作为 SSTP 候选，最终必须通过配置的检测 Worker 才会进入订阅；不能仅凭 `proto tcp` 就断言节点支持 SSTP。
+- 官方 API 没有独立的 SSTP 字段。程序把 TCP OpenVPN 配置解析出的端口作为候选，并额外抓取官方服务器列表网页中明确标注的 SSTP Hostname；候选必须通过检测 Worker 才会进入订阅。官方网页列表本身是部分展示，不能仅凭 `proto tcp` 就断言节点支持 SSTP。
 - 检测依赖第三方 Worker 与 IP 库，结果不代表节点长期稳定。
 
 ## 免责声明
