@@ -351,6 +351,25 @@ def test_build_nodes_text_zero_limits_means_all_nodes():
     text = vpngate.build_nodes_text(data, ["edge.example.com:443"], cfg)
     assert len(text.strip().splitlines()) == 3
 
+
+def test_build_all_sstp_candidates_includes_success_and_failed_nodes():
+    data = {
+        "countries": {
+            "JP": {"nodes": [
+                {"host": "good.opengw.net", "port": 443, "country_code": "JP"},
+            ]}
+        },
+        "failed_nodes": [
+            {"host": "bad.opengw.net", "port": 995, "country_code": "US"},
+            {"host": "good.opengw.net", "port": 443, "country_code": "JP"},
+        ],
+    }
+    result = vpngate.build_all_sstp_candidates_text(data)
+    assert result.splitlines() == [
+        "sstp://vpn:vpn@good.opengw.net:443#JP",
+        "sstp://vpn:vpn@bad.opengw.net:995#US",
+    ]
+
 def test_parse_vpngate_server_html_uses_explicit_sstp_hostname_only():
     page = """
     <table>
