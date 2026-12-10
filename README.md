@@ -72,8 +72,8 @@ on:
 | `CHECK_DEADLINE` | `1200` | 整轮检测的总截止时间（秒），超时未完成的节点按失败处理 |
 | `MAX_CHECK_NODES` | `0` | 最多检测多少个节点，`0` 表示全部；按 Ping 从低到高取 |
 | `MIN_SUCCESS_RATIO` | `0` | 成功率低于该比例时拒绝发布（0–1），`0` 表示不启用 |
-| `MAX_RESIDENTIAL_PER_COUNTRY` | `1000` | 每个国家/地区写入 nodes.txt 的住宅节点上限（默认基本不限制） |
-| `MAX_DATACENTER_PER_COUNTRY` | `1000` | 每个国家/地区写入 nodes.txt 的非住宅节点上限（默认基本不限制） |
+| `MAX_RESIDENTIAL_PER_COUNTRY` | `0` | 每个国家/地区写入 nodes.txt 的住宅节点上限；`0` 表示不限 |
+| `MAX_DATACENTER_PER_COUNTRY` | `0` | 每个国家/地区写入 nodes.txt 的非住宅节点上限；`0` 表示不限 |
 | `EDGE_HOSTS` / `HOSTS_ENTRY` | 内置池 | 自定义优选域名池，逗号分隔，可带端口，如 `a.com:443,b.com:8443` |
 | `OPTIMAL_API` | `https://cf.090227.xyz/ct?ips=6&port=443` | 优选 API；返回每行一个 `IP:端口` 或 IPv6，支持逗号分隔多个 |
 | `PUBLIC_DIR` | `./public` | 产物目录 |
@@ -91,7 +91,7 @@ on:
 ```
 
 - 备注中的 `#`、`$` 会被剔除，避免破坏行格式
-- 每个国家/地区有数量上限（见上表），避免订阅过大
+- 默认不设置每个国家/地区的节点数量上限；可通过上表环境变量主动限制。
 - 同一链接不会重复出现
 
 ### `data.json`（schema_version = 1）
@@ -179,7 +179,7 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 
 - VPN Gate 官方 API 当前通常只提供约 100 个节点，其中 TCP 候选数量受在线服务器和协议配置影响；本项目会尽量输出全部检测成功的候选节点，但总量仍受 VPN Gate 源站限制。
 - VPN Gate 没有 HTTPS 接口，只能走 `http://`，部分网络环境可能访问不了。
-- 「`proto tcp` 即 SSTP」是基于 VPN Gate 行为推断的近似：官方 API 没有 SSTP 字段，TCP 端口即 SSTP 监听端口。
+- 官方 API 没有独立的 SSTP 字段。程序仅把 TCP OpenVPN 配置解析出的端口作为 SSTP 候选，最终必须通过配置的检测 Worker 才会进入订阅；不能仅凭 `proto tcp` 就断言节点支持 SSTP。
 - 检测依赖第三方 Worker 与 IP 库，结果不代表节点长期稳定。
 
 ## 免责声明
