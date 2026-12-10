@@ -489,8 +489,8 @@ class _VPNGateTableParser(HTMLParser):
             self.cell = None
 
 
-_SSTP_HOST_RE = re.compile(r"SSTP\\s+Hostname\\s*:\\s*([a-z0-9.-]+)(?::(\\d{1,5}))?", re.I)
-_IPV4_RE = re.compile(r"\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
+_SSTP_HOST_RE = re.compile(r"SSTP\s+Hostname\s*:\s*([a-z0-9.-]+)(?::(\d{1,5}))?", re.I)
+_IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 
 def parse_vpngate_server_html(page: str) -> list[Node]:
