@@ -337,3 +337,10 @@ def test_write_vpngate_catalog_includes_all_rows_and_exports_configs(tmp_path):
         assert len(archive.namelist()) == 1
         assert archive.read(archive.namelist()[0]).decode("utf-8").startswith("client")
     assert json_path.endswith("vpngate-all.json")
+
+
+def test_build_nodes_text_zero_limits_means_all_nodes():
+    cfg = make_config(max_residential_per_country=0, max_datacenter_per_country=0)
+    data = sample_data()
+    text = vpngate.build_nodes_text(data, ["edge.example.com:443"], cfg)
+    assert len(text.strip().splitlines()) == 3
