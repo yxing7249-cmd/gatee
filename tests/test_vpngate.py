@@ -446,3 +446,28 @@ def test_write_vpngate_catalog_separates_openvpn_tcp_and_udp(tmp_path):
     assert payload["nodes"][1]["remote_port"] == 1194
     assert (tmp_path / "vpngate-openvpn-tcp.txt").read_text(encoding="utf-8") == "tcp.example:443#JP|tcp-node\n"
     assert (tmp_path / "vpngate-openvpn-udp.txt").read_text(encoding="utf-8") == "udp.example:1194#US|udp-node\n"
+
+
+def test_default_html_sources_include_independent_vpngate_mirror(monkeypatch):
+    class Response:
+        text = "<html></html>"
+
+        def raise_for_status(self):
+            return None
+
+    class Session:
+        def __init__(self):
+            self.urls = []
+
+        def get(self, url, timeout):
+            self.urls.append(url)
+            return Response()
+
+    monkeypatch.delenv("VPNGATE_HTML_SOURCES", raising=False)
+    session = Session()
+    vpngate.fetch_vpngate_server_html(session, 60.0)
+
+    assert "https://gate.sabaat.ir/en/" in session.urls
+    assert "https://gate.sabaat.ir/join.aspx" in session.urls
+    assert "https://gate.sabaat.ir/howto_sstp.aspx" in session.urls
+    assert "https://www.vpngate.net/en/?no_redirect=true" in session.urls
