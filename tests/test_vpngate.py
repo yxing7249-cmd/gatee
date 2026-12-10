@@ -287,6 +287,7 @@ def test_build_outputs_stats_and_country_grouping():
     assert data["stats"]["success"] == 2
     assert data["stats"]["failed"] == 1
     assert data["stats"]["worker_errors"] == 1
+    assert data["stats"]["failure_reasons"] == {"worker_request": 1}
     assert data["stats"]["countries"] == 1
     group = data["countries"]["JP"]
     assert group["count"] == 2
@@ -408,3 +409,11 @@ def test_fetch_vpngate_server_html_merges_configured_sources(monkeypatch):
         ("public-vpn-1.opengw.net", 443),
         ("vpn-example2.opengw.net", 995),
     ]
+
+
+def test_classify_failure_reason():
+    assert vpngate.classify_failure_reason("ReadTimeout: timed out") == "timeout"
+    assert vpngate.classify_failure_reason("Connection refused") == "connection"
+    assert vpngate.classify_failure_reason("TLS handshake failed") == "tls_handshake"
+    assert vpngate.classify_failure_reason("SSTP protocol negotiation failed") == "sstp_protocol"
+    assert vpngate.classify_failure_reason("HTTP 429", True) == "worker_http"
