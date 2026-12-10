@@ -1,6 +1,12 @@
 name: VPN Gate Node Check
 
 on:
+  # 节点检测逻辑或工作流更新后立即刷新订阅
+  push:
+    branches: [main]
+    paths:
+      - 'vpngate.py'
+      - '.github/workflows/check.yml'
   # 每 30 分钟自动更新一次节点（UTC）
   schedule:
     - cron: '*/30 * * * *'
