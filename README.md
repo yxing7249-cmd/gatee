@@ -8,7 +8,7 @@
 
 ## 特性
 
-- 只用 VPN Gate 的 TCP 节点（VPN Gate 的 TCP 端口即 SSTP 端口），并发检测
+- SSTP 订阅只收录通过 SSTP Worker 验证的节点；OpenVPN TCP/UDP 单独导出，不混入 SSTP
 - Cloudflare Worker 检测真实出口 IP、ASN、机房/住宅属性、延迟
 - 检测结果自动按国家/地区归类，住宅出口优先
 - 同时产出仪表盘（`index.html`）、结构化数据（`data.json`）、订阅文件（`nodes.txt`）
@@ -196,12 +196,12 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 每次工作流更新时，除原有经过检测的 SSTP 候选订阅外，还会发布本次官方 API 返回的**全部节点记录**，不再只展示能解析为 TCP OpenVPN 配置的节点：
 
 - `public/vpngate-all.json`：全部 API 节点信息及原始 OpenVPN 配置 Base64。
-- `public/vpngate-openvpn-configs.zip`：本次 API 返回节点中可解码的 OpenVPN 配置文件（`.ovpn`）。
+- `public/vpngate-openvpn-configs.zip`：本次 API 返回节点中可解码的 OpenVPN 配置文件（`.ovpn`）。\n- `public/vpngate-openvpn-tcp.txt` / `public/vpngate-openvpn-udp.txt`：从配置中识别出的 TCP / UDP 远端地址清单；它们只是端点目录，不是可直接导入的完整配置。
 - `public/nodes.txt`：仍然是原有检测流程筛选出的 SSTP 候选订阅，不会把 OpenVPN 节点伪装成 SSTP。
 
 部署后可访问：
 
 - `https://yxing7249-cmd.github.io/gatee/vpngate-all.json`
-- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-configs.zip`
+- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-configs.zip`\n- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-tcp.txt`\n- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-udp.txt`
 
 **范围说明：** VPN Gate 官网说明其网页列表只展示部分服务器，官方 API 的返回也不是全球所有在线服务器的完整全集。这里的“全部”指每次 API 响应中的全部记录；节点是否能连接仍取决于服务器实时状态、网络环境和对应协议。
