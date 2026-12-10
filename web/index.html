@@ -234,6 +234,7 @@
         var reasonLabels = {
           timeout: '超时', connection: '连接失败', tls_handshake: 'TLS/握手失败',
           sstp_protocol: 'SSTP 协商失败', worker_http: 'Worker HTTP 错误',
+          worker_rate_limited: '检测服务限流（429）',
           worker_request: 'Worker 请求异常', other: '其他'
         };
         Object.keys(reasons).sort().forEach(function (key) {
