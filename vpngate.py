@@ -18,7 +18,6 @@ from __future__ import annotations
 import base64
 import csv
 import io
-from html.parser import HTMLParser
 import json
 import os
 import re
@@ -28,6 +27,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from typing import Any, Iterable
 from urllib.parse import quote, urlsplit
 
