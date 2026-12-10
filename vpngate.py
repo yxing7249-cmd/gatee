@@ -695,6 +695,8 @@ def classify_network(org: str | None, is_datacenter: bool | None) -> str:
 def classify_failure_reason(error: Any, worker_error: bool = False) -> str:
     """将失败原因归类，区分节点故障与检测链路故障。"""
     message = str(error or "").lower()
+    if "429" in message or "too many requests" in message or "rate limit" in message:
+        return "worker_rate_limited"
     if worker_error and message.startswith("http "):
         return "worker_http"
     if "timeout" in message or "timed out" in message:
