@@ -100,6 +100,19 @@
     .muted { color: #656d76; }
     .grow { flex: 1 1 auto; }
     .empty { color: #656d76; text-align: center; padding: 40px 0; }
+    .failures {
+      margin-top: 18px;
+      background: #fff;
+      border: 1px solid #d0d7de;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .failures h2 { font-size: 16px; margin: 0; padding: 12px 14px; border-bottom: 1px solid #eaeef2; }
+    .failure-row { padding: 10px 14px; border-top: 1px solid #f0f2f4; font-size: 13px; }
+    .failure-row:first-of-type { border-top: 0; }
+    .failure-meta { display: flex; flex-wrap: wrap; gap: 8px; color: #656d76; }
+    .failure-error { margin-top: 4px; overflow-wrap: anywhere; color: #9a3412; }
+
     footer { margin-top: 24px; color: #656d76; font-size: 12px; }
     footer code { background: #eef1f4; padding: 1px 6px; border-radius: 6px; }
     .toast {
@@ -147,6 +160,7 @@
     </div>
 
     <div id="list"><div class="empty">加载中…</div></div>
+    <div id="failures"></div>
 
     <footer>
       <div>订阅地址：<code id="sub-url">…</code></div>
@@ -247,6 +261,29 @@
         return text.indexOf(state.keyword) !== -1;
       }
 
+      function renderFailures() {
+        var target = document.getElementById('failures');
+        var rows = (state.data && state.data.failed_nodes) || [];
+        if (!rows.length) {
+          target.innerHTML = '<section class="failures"><h2>失败节点详情</h2><div class="failure-row muted">当前数据没有失败节点明细。</div></section>';
+          return;
+        }
+        var labels = {
+          timeout: '超时', connection: '连接失败', tls_handshake: 'TLS/握手失败',
+          sstp_protocol: 'SSTP 协商失败', worker_http: 'Worker HTTP 错误',
+          worker_request: 'Worker 请求异常', other: '其他'
+        };
+        target.innerHTML = '<section class="failures"><h2>失败节点详情（' + rows.length + '）</h2>' +
+          rows.map(function (n) {
+            return '<div class="failure-row">' +
+              '<strong class="host">' + esc(n.host) + ':' + esc(n.port) + '</strong>' +
+              '<div class="failure-meta"><span>' + esc(n.country || '未知地区') + '</span>' +
+              '<span>' + esc(labels[n.reason] || n.reason || '未知') + '</span>' +
+              '<span>' + esc(n.checked_at || '') + '</span></div>' +
+              '<div class="failure-error">' + esc(n.error || '未提供错误信息') + '</div></div>';
+          }).join('') + '</section>';
+      }
+
       function render() {
         var d = state.data;
         var list = document.getElementById('list');
@@ -322,6 +359,7 @@
             if (!same) {
               renderStats();
               render();
+              renderFailures();
             }
           })
           .catch(function (err) {
