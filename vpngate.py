@@ -520,16 +520,33 @@ def parse_vpngate_server_html(page: str) -> list[Node]:
 
 
 def fetch_vpngate_server_html(session: requests.Session, timeout: float) -> list[Node]:
-    """抓取 VPN Gate 官方服务器列表网页，补足官方 CSV API 未覆盖的 SSTP 记录。"""
-    try:
-        response = session.get("https://www.vpngate.net/en/", timeout=timeout)
-        response.raise_for_status()
-        nodes = parse_vpngate_server_html(response.text)
-        log("VPN GATE", f"官方服务器列表网页解析到 {len(nodes)} 个明确标注的 SSTP 节点")
-        return nodes
-    except Exception as exc:  # noqa: BLE001
-        log("VPN GATE", f"官方服务器列表网页抓取失败，继续使用 API 数据：{exc}")
-        return []
+    """合并官方列表与公开镜像页面中明确标注的 SSTP Hostname。
+
+    镜像只作为补充发现入口；最终节点仍必须通过本项目的 SSTP Worker 检测。
+    """
+    configured = os.environ.get("VPNGATE_HTML_SOURCES", "").strip()
+    if configured:
+        sources = [item.strip() for item in configured.split(",") if item.strip()]
+    else:
+        sources = [
+            "https://www.vpngate.net/en/?no_redirect=true",
+            # 社区公开镜像页面；不是官方数据源，可能与主站重叠或滞后。
+            "https://sstp.mehdi-hoore.workers.dev/en/",
+        ]
+
+    nodes: list[Node] = []
+    for url in dict.fromkeys(sources):
+        try:
+            response = session.get(url, timeout=min(timeout, 20.0))
+            response.raise_for_status()
+            found = parse_vpngate_server_html(response.text)
+            nodes.extend(found)
+            log("VPN GATE", f"列表源 {url}：解析到 {len(found)} 个明确标注的 SSTP 节点")
+        except Exception as exc:  # noqa: BLE001 - 单个列表源失败不影响其他来源
+            log("VPN GATE", f"列表源抓取失败 {url}：{exc}")
+    merged = dedupe_nodes(nodes)
+    log("VPN GATE", f"网页来源合并后得到 {len(merged)} 个去重 SSTP 节点")
+    return merged
 
 
 def parse_mirror_json(data: Any) -> list[dict[str, Any]]:
