@@ -1130,9 +1130,9 @@ def build_all_sstp_candidates_text(data: dict[str, Any]) -> str:
             continue
         seen.add((host, port))
         country = str(node.get("country_code") or node.get("country") or "VPN Gate").strip()
-        country = re.sub(r"[#\\r\\n]", "", country) or "VPN Gate"
+        country = re.sub(r"[#\r\n]", "", country) or "VPN Gate"
         lines.append(f"sstp://vpn:vpn@{host}:{port}#{country}")
-    return "\\n".join(lines) + ("\\n" if lines else "")
+    return "\n".join(lines) + ("\n" if lines else "")
 
 
 def write_outputs(
