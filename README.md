@@ -94,6 +94,13 @@ on:
 - 默认不设置每个国家/地区的节点数量上限；可通过上表环境变量主动限制。
 - 同一链接不会重复出现
 
+### `vpngate-sstp-all.txt`
+
+- 新增的全量候选订阅：包含本轮从 VPN Gate API/网页发现并完成检测的全部 SSTP 候选，**包括检测失败或暂时无法确认可用的节点**。
+- 格式为每行一个 `sstp://vpn:vpn@主机:端口#国家`。
+- 这份列表覆盖面更大，但不保证每个节点当前可连接；稳定使用仍建议优先使用只含检测成功节点的原订阅 `nodes.txt`。
+- 地址：`https://yxing7249-cmd.github.io/gatee/vpngate-sstp-all.txt`
+
 ### `data.json`（schema_version = 1）
 
 下面只截取 1 个国家/1 个节点做示例，真实文件包含全部检测结果。
@@ -197,11 +204,13 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 
 - `public/vpngate-all.json`：全部 API 节点信息及原始 OpenVPN 配置 Base64。
 - `public/vpngate-openvpn-configs.zip`：本次 API 返回节点中可解码的 OpenVPN 配置文件（`.ovpn`）。\n- `public/vpngate-openvpn-tcp.txt` / `public/vpngate-openvpn-udp.txt`：从配置中识别出的 TCP / UDP 远端地址清单；它们只是端点目录，不是可直接导入的完整配置。
-- `public/nodes.txt`：仍然是原有检测流程筛选出的 SSTP 候选订阅，不会把 OpenVPN 节点伪装成 SSTP。
+- `public/nodes.txt`：只含 SSTP 检测成功的优选订阅。
+- `public/vpngate-sstp-all.txt`：本轮发现的全部 SSTP 候选（包含未验证/检测失败节点），用于扩大覆盖面。
 
 部署后可访问：
 
 - `https://yxing7249-cmd.github.io/gatee/vpngate-all.json`
 - `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-configs.zip`\n- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-tcp.txt`\n- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-udp.txt`
+- `https://yxing7249-cmd.github.io/gatee/vpngate-sstp-all.txt`
 
 **范围说明：** VPN Gate 官网说明其网页列表只展示部分服务器，官方 API 的返回也不是全球所有在线服务器的完整全集。这里的“全部”指每次 API 响应中的全部记录；节点是否能连接仍取决于服务器实时状态、网络环境和对应协议。
