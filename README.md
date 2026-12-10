@@ -200,7 +200,7 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 
 部署后可访问：
 
-- `https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/vpngate-all.json`
-- `https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/vpngate-openvpn-configs.zip`
+- `https://yxing7249-cmd.github.io/gatee/vpngate-all.json`
+- `https://yxing7249-cmd.github.io/gatee/vpngate-openvpn-configs.zip`
 
 **范围说明：** VPN Gate 官网说明其网页列表只展示部分服务器，官方 API 的返回也不是全球所有在线服务器的完整全集。这里的“全部”指每次 API 响应中的全部记录；节点是否能连接仍取决于服务器实时状态、网络环境和对应协议。
