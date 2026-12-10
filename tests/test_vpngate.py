@@ -1,4 +1,6 @@
 import base64
+import json
+import zipfile
 
 import pytest
 
@@ -299,3 +301,39 @@ def test_atomic_write_text(tmp_path):
     vpngate.atomic_write_text(str(target), "line1\nline2\n")
     assert target.read_text(encoding="utf-8") == "line1\nline2\n"
     assert list(target.parent.glob("*.tmp-*")) == []
+
+
+
+def test_write_vpngate_catalog_includes_all_rows_and_exports_configs(tmp_path):
+    rows = [
+        {
+            "host": "vpn-one",
+            "ip": "1.2.3.4",
+            "country_long": "Japan",
+            "country_short": "JP",
+            "ping": 20,
+            "score": 100,
+            "config_b64": b64("client\nremote 1.2.3.4 443\n"),
+        },
+        {
+            "host": "vpn-two",
+            "ip": "2.3.4.5",
+            "country_long": "United States",
+            "country_short": "US",
+            "ping": 50,
+            "score": 80,
+            "config_b64": "",
+        },
+    ]
+    json_path, zip_path, config_count = vpngate.write_vpngate_catalog(
+        rows, str(tmp_path), "official-api"
+    )
+    payload = json.loads((tmp_path / "vpngate-all.json").read_text(encoding="utf-8"))
+    assert payload["count"] == 2
+    assert payload["source"] == "official-api"
+    assert payload["nodes"][1]["host"] == "vpn-two"
+    assert config_count == 1
+    with zipfile.ZipFile(zip_path) as archive:
+        assert len(archive.namelist()) == 1
+        assert archive.read(archive.namelist()[0]).decode("utf-8").startswith("client")
+    assert json_path.endswith("vpngate-all.json")
