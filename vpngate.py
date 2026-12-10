@@ -3,8 +3,8 @@
 
 流程:
   1. 抓取 VPN Gate 原始节点（官方 API，失败回退 GitHub 镜像）
-  2. 只保留带 TCP 入口的 SSTP 节点（VPN Gate 的 TCP 端口即 SSTP 端口）
-  3. 去重 → 按 Ping 预排序 →（可选）截断
+  2. 从 TCP OpenVPN 配置提取 SSTP 候选端口；候选必须再通过 Worker 的 SSTP 检测
+  3. 去重 → 按 Ping 预排序 →（可选）抽样检测
   4. 并发调用检测 Worker
   5. 合并静态优选域名与优选 API 端点
   6. 生成 public/data.json + public/index.html + public/nodes.txt
@@ -322,8 +322,8 @@ class Config:
             optimal_api=os.environ.get("OPTIMAL_API", DEFAULT_OPTIMAL_API),
             nodes_url=derive_nodes_url(),
             min_success_ratio=_env_float("MIN_SUCCESS_RATIO", 0.0, minimum=0.0),
-            max_residential_per_country=_env_int("MAX_RESIDENTIAL_PER_COUNTRY", 1000),
-            max_datacenter_per_country=_env_int("MAX_DATACENTER_PER_COUNTRY", 1000),
+            max_residential_per_country=_env_int("MAX_RESIDENTIAL_PER_COUNTRY", 0),
+            max_datacenter_per_country=_env_int("MAX_DATACENTER_PER_COUNTRY", 0),
         )
 
 
@@ -844,7 +844,13 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
         )
         residential = [n for n in nodes if n.get("residential") == "residential"]
         others = [n for n in nodes if n.get("residential") != "residential"]
-        chosen = residential[: cfg.max_residential_per_country] + others[: cfg.max_datacenter_per_country]
+        # 0 表示不设上限；默认发布所有通过 SSTP 检测的节点。
+        residential_limit = cfg.max_residential_per_country
+        other_limit = cfg.max_datacenter_per_country
+        chosen = (
+            (residential[:residential_limit] if residential_limit > 0 else residential)
+            + (others[:other_limit] if other_limit > 0 else others)
+        )
         counters = {"residential": 0, "datacenter": 0, "unknown": 0}
         for node in chosen:
             link = f"sstp://vpn:vpn@{node['host']}:{node['port']}"
